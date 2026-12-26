@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "aetheris-client",
+  "version": "${version}",
+  "name": "Aetheris Client Mod",
+  "description": "In-game HUD (Keystrokes, FPS, CPS, Coordinates, Server Stats and more) and client utilities for Minecraft 26.4.1. Configure everything in game with Right Shift.",
+  "authors": ["Aetheris Contributors"],
+  "license": "MIT",
+  "icon": "assets/aetheris-client/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.aetheris.client.AetherisClientMod"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "aetheris.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

@@ -1,0 +1,139 @@
+name: CI & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust-checks:
+    name: Rust Tests & Clippy (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Install Linux Tauri dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev libdbus-1-dev libssl-dev
+      - name: Run Rust workspace tests
+        run: cargo test --workspace
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  frontend-check:
+    name: Frontend Typecheck & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci || npm install
+        working-directory: frontend
+      - run: npx tsc --noEmit
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+
+  fabric-client-mod:
+    name: Companion Fabric Client Mod
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client-mod
+    steps:
+      - uses: actions/checkout@v4
+      # Minecraft 26.4.1 requires Java 25 and Fabric Loom 1.20.2 / Gradle 9.9.4.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.9.4"
+      - name: Build companion Fabric mod (Minecraft 26.4.1)
+        run: gradle build --no-daemon
+      - name: Verify the launcher embeds the freshly built JAR
+        run: |
+          ls -la build/libs/aetheris-client-*.jar ../crates/launcher-core/resources/aetheris-client.jar
+          test -f ../crates/launcher-core/resources/aetheris-client.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aetheris-client-mod
+          path: client-mod/build/libs/*.jar
+          if-no-files-found: error
+
+  package-desktop:
+    name: Package Desktop App (${{ matrix.label }})
+    # Runs for version tags (pushing v1.0.0 creates a draft GitHub Release with
+    # the installers) and on manual dispatch (build only, no release).
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: [rust-checks, frontend-check]
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu 22.04 keeps the AppImage tooling (linuxdeploy/FUSE) and glibc
+          # baseline predictable; ubuntu-24.04 runners are known to break AppImage bundling.
+          - label: linux-x64
+            os: ubuntu-22.04
+            args: ""
+            targets: ""
+          - label: windows-x64
+            os: windows-latest
+            args: ""
+            targets: ""
+          - label: macos-universal
+            os: macos-latest
+            args: "--target universal-apple-darwin"
+            targets: "aarch64-apple-darwin,x86_64-apple-darwin"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+      - name: Install Linux Tauri dependencies
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev xdg-utils
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci || npm --prefix frontend install
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: src-tauri
+          args: ${{ matrix.args }}
+          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+          releaseName: ${{ startsWith(github.ref, 'refs/tags/v') && format('Aetheris Launcher {0}', github.ref_name) || '' }}
+          releaseBody: |
+            Downloads for Windows, macOS and Linux are attached below.
+
+            - Windows: `.exe` (NSIS installer) or `.msi` — SmartScreen may warn because the build is not code-signed; choose "More info" → "Run anyway".
+            - macOS (universal: Apple Silicon + Intel): `.dmg` — the build is not notarized; right-click the app → "Open" the first time.
+            - Linux: `.AppImage` (make it executable and run), `.deb` or `.rpm`.
+
+            The companion Fabric client mod is bundled inside the launcher; no separate download is needed.
+          releaseDraft: true
+          uploadUpdaterJson: false

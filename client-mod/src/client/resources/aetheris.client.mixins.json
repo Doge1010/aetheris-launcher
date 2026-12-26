@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "package": "dev.aetheris.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "BossHealthOverlayMixin",
+    "ChatComponentMixin",
+    "InGameHudMixin",
+    "PlayerTabOverlayMixin",
+    "SubtitleOverlayMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

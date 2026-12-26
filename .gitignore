@@ -1,0 +1,25 @@
+# Rust build output (workspace root target dir)
+/target/
+**/*.rs.bk
+
+# Tauri generated schemas (recreated by tauri-build)
+/src-tauri/gen/schemas/
+
+# Frontend dependencies and build output
+/frontend/node_modules/
+/frontend/dist/
+
+# Companion client mod (Gradle)
+/client-mod/build/
+/client-mod/.gradle/
+/client-mod/run/
+
+# Local screenshots dropped into the workspace
+/uploads/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

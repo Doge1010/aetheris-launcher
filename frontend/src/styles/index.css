@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --surface-0: 244 244 245;
+  --surface-1: 255 255 255;
+  --surface-2: 228 228 231;
+  --accent-rgb: 59 130 246;
+  /* Lets native widgets (select popups, scrollbars, checkboxes) follow the theme. */
+  color-scheme: light;
+}
+
+html.dark {
+  --surface-0: 10 12 16;
+  --surface-1: 17 20 27;
+  --surface-2: 25 29 39;
+  color-scheme: dark;
+}
+
+html.reduced-motion *,
+html.reduced-motion *::before,
+html.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Startup splash: gentle fade-in for the logo block and an indeterminate bar. */
+@keyframes aetheris-splash-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.splash-in {
+  animation: aetheris-splash-in 480ms ease-out both;
+}
+
+@keyframes aetheris-splash-bar {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(310%);
+  }
+}
+
+.splash-bar {
+  animation: aetheris-splash-bar 1.3s ease-in-out infinite;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+}
